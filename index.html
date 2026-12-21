@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b5bf7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<link rel="icon" href="habit-icon.png">
+<link rel="apple-touch-icon" href="habit-icon.png">
+<style>
+  :root{
+    --bg:#f6f7fb; --bg2:#ffffff; --card:#ffffff; --card2:#f2f3f8;
+    --text:#14161f; --muted:#767b8a; --accent:#5b5bf7; --accent-soft:#eceafd;
+    --good:#1fa97e; --bad:#e5484d; --warn:#e8900c; --border:#eceef3;
+    --shadow:0 1px 2px rgba(20,22,31,.04), 0 6px 16px rgba(20,22,31,.05);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  header{
+    padding:18px 20px 8px; background:var(--bg); position:sticky; top:0; z-index:5;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  header h1{font-size:19px; margin:0; font-weight:700; letter-spacing:-.01em;}
+  header .sub{font-size:12.5px; color:var(--muted); margin-top:1px;}
+  nav{
+    display:flex; gap:2px; padding:10px 20px 14px; background:var(--bg);
+    overflow-x:auto;
+  }
+  nav button{
+    background:var(--card2); border:none; color:var(--muted); padding:8px 16px;
+    border-radius:999px; font-size:13px; cursor:pointer; white-space:nowrap; font-weight:600;
+    margin-right:6px; transition:background .15s, color .15s;
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  nav button.active{background:var(--accent); color:#fff;}
+  main{padding:4px 16px 70px; max-width:720px; margin:0 auto;}
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:18px;
+    padding:18px; margin-bottom:14px; box-shadow:var(--shadow);
+  }
+  .card h2{margin:0 0 12px; font-size:14.5px; font-weight:700; letter-spacing:-.005em;}
+  .row{display:flex; gap:10px; flex-wrap:wrap;}
+  .pill{
+    background:var(--card2); border-radius:14px; padding:12px 10px; flex:1;
+    min-width:90px; text-align:center;
+  }
+  .pill .num{font-size:21px; font-weight:700; letter-spacing:-.02em;}
+  .pill .lbl{font-size:11px; color:var(--muted); margin-top:3px;}
+  input,select{
+    width:100%; background:var(--card2); border:1px solid var(--border); color:var(--text);
+    padding:10px 12px; border-radius:11px; font-size:14px; margin-bottom:10px; font-family:inherit;
+  }
+  input:focus,select:focus{outline:none; border-color:var(--accent);}
+  label{font-size:12px; color:var(--muted); display:block; margin-bottom:4px; font-weight:600;}
+  button.btn{
+    background:var(--accent); color:#fff; border:none; padding:11px 16px;
+    border-radius:12px; font-size:14px; cursor:pointer; font-weight:600; letter-spacing:-.005em;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  }
+  button.btn svg{flex:none;}
+  button.btn.secondary{background:var(--card2); color:var(--text); border:1px solid var(--border);}
+  button.btn.danger{background:#fdecec; color:var(--bad);}
+  button.btn.good{background:#e4f7f0; color:var(--good);}
+  button.btn:disabled{opacity:.4; cursor:not-allowed;}
+  .habit-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:13px 14px; background:var(--card2); border-radius:14px; margin-bottom:8px; cursor:pointer;
+  }
+  .habit-item .dot{width:10px; height:10px; border-radius:50%; flex:none;}
+  .habit-item .meta{flex:1; min-width:0;}
+  .habit-item .meta .name{font-weight:600; font-size:14px;}
+  .habit-item .meta .info{font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .tag{font-size:10px; padding:3px 8px; border-radius:20px; background:var(--border); font-weight:600;}
+  .tag.reduce{color:var(--bad); background:#fdecec;}
+  .tag.build{color:var(--good); background:#e4f7f0;}
+  .encourage{
+    background:var(--accent-soft); border:none; color:#312e81;
+    border-radius:16px; padding:13px 15px; font-size:13.5px;
+    line-height:1.5; margin-bottom:12px; display:flex; align-items:flex-start; gap:9px;
+  }
+  .encourage svg{flex:none; margin-top:2px; color:#5b5bf7;}
+  .qtoday{display:block; font-size:11px; color:var(--muted); font-weight:500; margin-top:1px;}
+  .back-link{display:inline-flex; align-items:center; gap:5px;}
+  .toast-wrap{
+    position:fixed; left:0; right:0; bottom:18px; display:flex; flex-direction:column;
+    align-items:center; gap:8px; z-index:60; pointer-events:none; padding:0 16px;
+  }
+  .toast{
+    background:#1b1d29; color:#fff; padding:12px 16px; border-radius:14px; font-size:13.5px;
+    display:flex; align-items:center; gap:9px; max-width:360px; box-shadow:0 10px 28px rgba(16,18,28,.3);
+    opacity:0; transform:translateY(10px); transition:opacity .25s ease, transform .25s ease;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+  .toast.good{background:#133c2c;}
+  .toast .ticon{flex:none; color:#8b8df0;}
+  .toast.good .ticon{color:#3ddc97;}
+  .money-wasted{
+    display:flex; align-items:center; gap:9px; background:#fdecec; color:#9f1f1f;
+    border-radius:13px; padding:10px 13px; font-size:13px; margin-bottom:12px; font-weight:600;
+  }
+  .money-saved{
+    display:flex; align-items:center; gap:9px; background:#e4f6ee; color:#11694b;
+    border-radius:13px; padding:10px 13px; font-size:13px; margin-bottom:12px; font-weight:600;
+  }
+  .money-saved svg{flex:none; color:#1fa97e;}
+  .money-saved b{font-size:16px; letter-spacing:-.01em;}
+  .forecast-note{font-size:12px; color:var(--muted); margin-top:10px; line-height:1.45;}
+  .money-wasted svg{flex:none; color:#e5484d;}
+  .money-wasted b{font-size:16px; letter-spacing:-.01em;}
+  canvas{width:100%; display:block;}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;}
+  .legend span{font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:5px; font-weight:600;}
+  .legend i{width:8px; height:8px; border-radius:50%; display:inline-block;}
+  .card-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .card-head h2{margin:0;}
+  select.range-select{width:auto; margin:0; padding:8px 12px; font-size:13px; font-weight:600; border-radius:999px;}
+  .quick-log-row{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--border);}
+  .quick-log-row:last-child{border-bottom:none; padding-bottom:0;}
+  .quick-log-row .qname{flex:1; font-size:14px; font-weight:600; cursor:pointer;}
+  .quick-log-row button.btn{padding:8px 18px; font-size:13px; border-radius:999px;}
+  .history-row{
+    display:flex; justify-content:space-between; font-size:13px; padding:8px 0; color:var(--text);
+    border-bottom:1px solid var(--border);
+  }
+  .history-row:last-child{border-bottom:none;}
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:26px 0;}
+  .delay-screen{
+    position:fixed; inset:0; background:rgba(20,22,31,.92); z-index:50; backdrop-filter:blur(6px);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:30px; text-align:center;
+  }
+  .delay-ring{
+    width:150px; height:150px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:34px; font-weight:700; color:#fff;
+    background:conic-gradient(var(--accent) var(--pct,0%), rgba(255,255,255,.12) 0);
+  }
+  .delay-ring .inner{
+    width:126px; height:126px; border-radius:50%; background:#1b1d29;
+    display:flex; align-items:center; justify-content:center; color:#fff;
+  }
+  .delay-screen .back-link{color:rgba(255,255,255,.55);}
+  .back-link{color:var(--muted); font-size:13px; cursor:pointer; margin-bottom:12px; display:inline-block; font-weight:600;}
+  textarea{width:100%; background:var(--card2); border:1px solid var(--border); color:var(--text); border-radius:11px; padding:10px; font-size:12px; min-height:90px;}
+  .toggle-row{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .switch{position:relative; width:42px; height:25px; flex:none;}
+  .switch input{opacity:0; width:0; height:0;}
+  .slider{position:absolute; inset:0; background:#dcdfea; border-radius:24px; cursor:pointer; transition:.2s;}
+  .slider:before{content:""; position:absolute; height:19px; width:19px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.2);}
+  input:checked + .slider{background:var(--accent);}
+  input:checked + .slider:before{transform:translateX(17px);}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Habit Tracker</h1>
+    <div class="sub" id="todaySub"></div>
+  </div>
+  <div class="sub" id="habitCount"></div>
+</header>
+
+<nav id="mainNav">
+  <button data-tab="dashboard" class="active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>Dashboard</span></button>
+  <button data-tab="habits"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Habits</span></button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
+</nav>
+
+<main id="app"></main>
+
+<script>
+/* ---------------- Storage ---------------- */
+const STORE_KEY = 'habitTracker_v1';
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return { habits: [], entries: [], settings: { currency: '₹', defaultDelay: 30, moneyEnabled: true } };
+}
+function saveData(){ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); }
+let DATA = loadData();
+if(!DATA.settings) DATA.settings = { currency: '₹', defaultDelay: 30, moneyEnabled: true };
+if(DATA.settings.defaultDelay === undefined) DATA.settings.defaultDelay = 30;
+if(DATA.settings.moneyEnabled === undefined) DATA.settings.moneyEnabled = true;
+
+const PALETTE = ['#5b5bf7','#e5484d','#1fa97e','#e8900c','#a855f7','#0ea5b5','#ec4899','#64748b','#eab308','#06b6d4'];
+
+/* ---------------- Icons (inline SVG) ---------------- */
+const ICONS = {
+  dashboard: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
+  habits: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+  download: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8"/><path d="M7 13l5-5 5 5"/><path d="M4 20h16"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 2l1.8 5.6L19 9.5l-5.2 1.9L12 17l-1.8-5.6L5 9.5l5.2-1.9L12 2z"/></svg>',
+  money: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5v.01M18 14.5v.01"/></svg>'
+};
+
+/* ---------------- Toasts & messages ---------------- */
+const RESIST_MESSAGES = [
+  "Nice — that urge passed. One more small win.",
+  "That's the habit changing, one pause at a time.",
+  "Well done. Your future self says thanks.",
+  "You chose not to. That's real progress."
+];
+const COMPASSION_MESSAGES = [
+  "It's okay — you'll get there. Progress isn't a straight line.",
+  "No judgement. Tomorrow's a fresh start.",
+  "One moment doesn't undo your progress. Keep going.",
+  "It's okay, you'll do it eventually. Be patient with yourself."
+];
+const CELEBRATE_MESSAGES = [
+  "Logged! Keep the streak going.",
+  "Nice — another one in the books.",
+  "Great consistency. Keep showing up."
+];
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function showToast(message, kind){
+  let wrap = document.getElementById('toastWrap');
+  if(!wrap){
+    wrap = document.createElement('div');
+    wrap.id = 'toastWrap';
+    wrap.className = 'toast-wrap';
+    document.body.appendChild(wrap);
+  }
+  const t = document.createElement('div');
+  t.className = 'toast' + (kind === 'good' ? ' good' : '');
+  const icon = kind === 'good' ? ICONS.check : ICONS.sparkle;
+  t.innerHTML = `<span class="ticon">${icon}</span><span>${message}</span>`;
+  wrap.appendChild(t);
+  requestAnimationFrame(()=> t.classList.add('show'));
+  setTimeout(()=>{
+    t.classList.remove('show');
+    setTimeout(()=> t.remove(), 300);
+  }, 3200);
+}
+
+/* ---------------- Helpers ---------------- */
+function uid(){ return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8); }
+function fmtDate(ts){ const d = new Date(ts); return d.toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtTime(ts){ const d = new Date(ts); return d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}); }
+function startOfDay(ts){ const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
+function daysBetween(a,b){ return Math.floor((startOfDay(b)-startOfDay(a))/86400000); }
+function habitEntries(habitId){ return DATA.entries.filter(e=>e.habitId===habitId).sort((a,b)=>a.timestamp-b.timestamp); }
+function entriesInRange(habitId, fromTs, toTs){ return habitEntries(habitId).filter(e=>e.timestamp>=fromTs && e.timestamp<toTs); }
+function money(habit, count){
+  if(!DATA.settings.moneyEnabled || !habit.cost) return null;
+  return (habit.cost * count);
+}
+function fmtMoney(n){ return DATA.settings.currency + Number(n).toFixed(2).replace(/\.00$/,''); }
+function colorFor(index){ return PALETTE[index % PALETTE.length]; }
+
+/* ---------------- Period aggregation ---------------- */
+function countInLastNDays(habitId, n){
+  const now = Date.now();
+  const from = startOfDay(now) - (n-1)*86400000;
+  return entriesInRange(habitId, from, now + 86400000).length;
+}
+/* ---------------- Trend-aware forecast ----------------
+   Compares your recent pace with the period just before it, then keeps that
+   change going. Log less today and the whole future line drops immediately. */
+function trendRates(habit){
+  // Rates use whole calendar days (today counts as logged so far), so "day 1: 10, day 2: 5" reads as 10 -> 5.
+  const now = Date.now();
+  const dayMs = 86400000;
+  const today0 = startOfDay(now);
+  const age = Math.max(1, daysBetween(habit.createdAt || now, now) + 1);
+  const win = Math.max(1, Math.min(7, Math.floor(age/2)));
+  const recentFrom = today0 - (win-1)*dayMs;
+  const rateRecent = entriesInRange(habit.id, recentFrom, now + 1).length / win;
+  const hasPrior = age >= win*2;
+  const ratePrior = hasPrior ? entriesInRange(habit.id, recentFrom - win*dayMs, recentFrom).length / win : rateRecent;
+  const slope = (rateRecent - ratePrior) / win;
+  return { win, age, rateRecent, ratePrior, slope, hasPrior };
+}
+// The recent change keeps going at half strength for one more window, then holds (never explodes, never below 0).
+function rateAtDay(t, d){
+  const ramp = Math.max(t.win, 3);
+  return Math.max(0, t.rateRecent + 0.5*(t.rateRecent - t.ratePrior) * Math.min(1, d/ramp));
+}
+function projectedDaily(habit, horizonDays){
+  const t = trendRates(habit);
+  const out = [];
+  for(let d=1; d<=horizonDays; d++) out.push(rateAtDay(t, d));
+  return out;
+}
+function forecastSummary(habit, horizonDays){
+  const t = trendRates(habit);
+  const daily = projectedDaily(habit, horizonDays);
+  const projected = daily.reduce((a,b)=>a+b, 0);
+  const baseline = t.ratePrior * horizonDays; // if you had stayed at the old pace
+  const cost = (DATA.settings.moneyEnabled && habit.cost) ? habit.cost : 0;
+  return { t, daily, projected, baseline, diff: baseline - projected, cost };
+}
+/* ---------------- Encouragement ---------------- */
+function encouragementFor(habit){
+  const last7 = countInLastNDays(habit.id, 7);
+  const prev7 = entriesInRange(habit.id, startOfDay(Date.now())-14*86400000, startOfDay(Date.now())-7*86400000).length;
+  const isReduce = habit.direction === 'reduce';
+  const name = habit.name;
+  if(last7 === 0 && prev7 === 0){
+    return isReduce
+      ? `No ${name} logged in two weeks. That's a real streak — keep it going.`
+      : `No ${name} logged yet this week. Ready to start your streak?`;
+  }
+  if(isReduce){
+    if(last7 < prev7){
+      const diff = prev7 - last7;
+      return `Nice work. ${name} is down from ${prev7} to ${last7} this week (${diff} fewer) — that's real progress, and your wallet likely feels it too.`;
+    }else if(last7 > prev7){
+      return `${name} ticked up this week (${prev7} → ${last7}). No judgement — notice what triggered it, and use the pause screen before the next one.`;
+    }else{
+      return `${name} is steady at ${last7} this week. Steady is fine — small, consistent drops add up over months.`;
+    }
+  }else{
+    if(last7 > prev7){
+      return `Great momentum on ${name}: ${prev7} → ${last7} this week. Consistency compounds.`;
+    }else if(last7 < prev7){
+      return `${name} dipped this week (${prev7} → ${last7}). Life happens — a small restart tomorrow still counts.`;
+    }else{
+      return `${name} holding steady at ${last7} this week. Keep showing up.`;
+    }
+  }
+}
+
+/* ---------------- Icon markers for chart events ---------------- */
+function habitIconFor(habit){
+  const n = (habit.name || '').toLowerCase();
+  if(/cigar|smok|\bcig\b/.test(n)) return 'cigarette';
+  return 'dot';
+}
+function roundRectPath(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function drawCigaretteIcon(ctx, cx, cy){
+  ctx.save();
+  ctx.translate(cx, cy);
+  // body
+  ctx.fillStyle = '#f7f6f2'; ctx.strokeStyle = '#c3c6cf'; ctx.lineWidth = 0.7;
+  roundRectPath(ctx, -7, -2.1, 11, 4.2, 1.1); ctx.fill(); ctx.stroke();
+  // filter
+  ctx.fillStyle = '#d98a4f';
+  roundRectPath(ctx, -7, -2.1, 3.3, 4.2, 1.1); ctx.fill();
+  // lit tip
+  ctx.fillStyle = '#ff6b35';
+  ctx.beginPath(); ctx.ellipse(5.2, 0, 1.7, 2.1, 0, 0, Math.PI*2); ctx.fill();
+  // smoke
+  ctx.strokeStyle = 'rgba(140,145,160,.65)'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(6.3,-2.6);
+  ctx.quadraticCurveTo(8.2,-5.2,6.4,-7.4);
+  ctx.quadraticCurveTo(5,-9.4,7,-11.2);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawDotIcon(ctx, cx, cy, color){
+  ctx.save();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawMarkerIcon(ctx, iconKey, cx, cy, color){
+  if(iconKey === 'cigarette') drawCigaretteIcon(ctx, cx, cy);
+  else drawDotIcon(ctx, cx, cy, color);
+}
+
+/* ---------------- Exact-time spike chart ---------------- */
+/* Flat baseline when the habit isn't logged, a spike at the exact moment it is —
+   so "no activity" reads visually as progress and each occurrence stands out. */
+const DAY_LABEL_FMT = ts => new Date(ts).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+function rangeWindow(rangeDays){
+  const toTs = startOfDay(Date.now()) + 86400000;
+  const fromTs = rangeDays === 1 ? startOfDay(Date.now()) : toTs - rangeDays*86400000;
+  return { fromTs, toTs };
+}
+function spikePoints(habitId, fromTs, toTs){
+  return entriesInRange(habitId, fromTs, toTs).map(e => e.timestamp);
+}
+const RANGE_NOUN = {1:'today', 7:'this week', 30:'this month', 90:'these 3 months', 365:'this year'};
+function moneyWastedBanner(habit, rangeDays){
+  if(!DATA.settings.moneyEnabled || !habit.cost) return '';
+  const { fromTs, toTs } = rangeWindow(rangeDays);
+  const count = spikePoints(habit.id, fromTs, toTs).length;
+  if(count === 0) return '';
+  const amt = habit.cost * count;
+  const noun = RANGE_NOUN[rangeDays] || '';
+  return `<div class="money-wasted">${ICONS.money}<span><b>${fmtMoney(amt)}</b> wasted on ${habit.name.toLowerCase()} ${noun}</span></div>`;
+}
+function moneyWastedBannerAll(rangeDays){
+  if(!DATA.settings.moneyEnabled) return '';
+  const { fromTs, toTs } = rangeWindow(rangeDays);
+  let total = 0;
+  DATA.habits.forEach(hb => {
+    if(hb.cost){
+      const count = spikePoints(hb.id, fromTs, toTs).length;
+      total += hb.cost * count;
+    }
+  });
+  if(total <= 0) return '';
+  const noun = RANGE_NOUN[rangeDays] || '';
+  return `<div class="money-wasted">${ICONS.money}<span><b>${fmtMoney(total)}</b> wasted ${noun}</span></div>`;
+}
+function drawSpikeChart(canvas, seriesList, opts){
+  opts = opts || {};
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth || 320;
+  const cssH = opts.height || 160;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.height = cssH + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,cssW,cssH);
+  const padL = 34, padR = 10, padB = 22;
+  const hasMarkers = opts.eventMarkers && opts.eventMarkers.points.length;
+  const bandH = hasMarkers ? (opts.eventMarkers.points.length <= 8 ? 42 : 24) : 0;
+  const padT = 12 + bandH;
+  const w = cssW - padL - padR, h = cssH - padT - padB;
+  const fromTs = opts.fromTs, toTs = opts.toTs;
+  const span = Math.max(1, toTs - fromTs);
+  const lineEndTs = Math.max(fromTs, Math.min(toTs, Date.now()));
+  const xOf = ts => padL + w * Math.min(Math.max((ts - fromTs) / span, 0), 1);
+
+  // Build a running-count staircase per series: flat while nothing happens
+  // (this is your control time), a step up at the exact moment it does.
+  const stepSeries = seriesList.map(s => {
+    const steps = [{ x: fromTs, y: 0 }];
+    let count = 0;
+    s.points.forEach(ts => {
+      steps.push({ x: ts, y: count });
+      count++;
+      steps.push({ x: ts, y: count });
+    });
+    steps.push({ x: lineEndTs, y: count });
+    return { color: s.color, steps, finalCount: count };
+  });
+
+  let maxVal = 1;
+  stepSeries.forEach(s => s.steps.forEach(p => { if(p.y > maxVal) maxVal = p.y; }));
+  maxVal = Math.max(1, Math.ceil(maxVal * 1.2));
+
+  // y-axis: real gridlines with actual counts ("nos stamp")
+  const ySteps = Math.min(maxVal, 5);
+  ctx.strokeStyle = '#eceef3'; ctx.lineWidth = 1;
+  for(let i=0;i<=ySteps;i++){
+    const val = Math.round(maxVal * i / ySteps);
+    const y = padT + h - (h * val / maxVal);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cssW-padR, y); ctx.stroke();
+    ctx.fillStyle = '#767b8a'; ctx.font = '10px -apple-system,sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(val, padL-6, y+3);
+  }
+  ctx.textAlign = 'left';
+
+  // x-axis: vertical tick gridlines + timestamp labels ("time stamp")
+  if(opts.labelFormatter){
+    const ticks = opts.xTickFracs || [0, 0.5, 1];
+    ctx.strokeStyle = '#f1f2f6'; ctx.lineWidth = 1;
+    ticks.forEach(frac => {
+      const x = padL + w * frac;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+h); ctx.stroke();
+    });
+    ctx.fillStyle = '#767b8a'; ctx.font = '9px -apple-system,sans-serif'; ctx.textAlign = 'center';
+    ticks.forEach((frac,i) => {
+      const ts = fromTs + span * frac;
+      let x = padL + w * frac;
+      if(i === 0) x = Math.max(x, padL+14);
+      if(i === ticks.length-1) x = Math.min(x, cssW-padR-14);
+      ctx.fillText(opts.labelFormatter(ts), x, cssH-6);
+    });
+    ctx.textAlign = 'left';
+  }
+
+  // the staircase itself
+  stepSeries.forEach(s => {
+    if(s.steps.length < 2) return;
+    ctx.beginPath();
+    s.steps.forEach((p,i) => {
+      const x = xOf(p.x);
+      const y = padT + h - (h * p.y / maxVal);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    const last = s.steps[s.steps.length-1];
+    const lx = xOf(last.x), ly = padT + h - (h*last.y/maxVal);
+    ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI*2); ctx.fillStyle = s.color; ctx.fill();
+  });
+
+  // event marker band — exact-time icons for today's log entries.
+  // Points that land close together (e.g. two drinks 20 minutes apart on a
+  // 24-hour axis) are merged into one icon + a count badge instead of
+  // overlapping into unreadable text.
+  if(bandH){
+    const iconKey = opts.eventMarkers.icon;
+    const color = opts.eventMarkers.color;
+    const costEach = opts.eventMarkers.costEach || 0;
+    const markerY = bandH - 10;
+    ctx.strokeStyle = '#eceef3'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, markerY + 10); ctx.lineTo(cssW - padR, markerY + 10); ctx.stroke();
+
+    const MIN_GAP_PX = 26;
+    const clusters = [];
+    opts.eventMarkers.points.forEach(pt => {
+      const x = padL + w * Math.min(Math.max(pt.frac,0),1);
+      const last = clusters[clusters.length-1];
+      if(last && (x - last.x) < MIN_GAP_PX){
+        last.items.push(pt.ts);
+        last.x = (last.x * (last.items.length-1) + x) / last.items.length;
+      } else {
+        clusters.push({ x, items: [pt.ts] });
+      }
+    });
+
+    const showLabels = clusters.length <= 8;
+    clusters.forEach((cl, idx) => {
+      const n = cl.items.length;
+      ctx.strokeStyle = '#d7dae2'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cl.x, markerY + 6); ctx.lineTo(cl.x, markerY + 10); ctx.stroke();
+      drawMarkerIcon(ctx, iconKey, cl.x, markerY, color);
+      if(n > 1){
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(cl.x+6, markerY-7, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '8px -apple-system,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(n), cl.x+6, markerY-4.5);
+      }
+      if(showLabels){
+        const row = idx % 2;
+        const label = n === 1
+          ? fmtTimeShort(cl.items[0]) + (costEach ? ' ' + fmtMoney(costEach) : '')
+          : fmtTimeShort(cl.items[0]) + '–' + fmtTimeShort(cl.items[n-1]) + (costEach ? ' ' + fmtMoney(costEach*n) : '');
+        ctx.fillStyle = '#767b8a'; ctx.font = '9px -apple-system,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(label, cl.x, row===0 ? 9 : 19);
+      }
+      ctx.textAlign = 'left';
+    });
+  }
+}
+
+/* ---------------- Forecast chart ----------------
+   Solid staircase = what really happened. Dashed smooth line = prediction.
+   Faint grey dotted line = where you'd be if you had stayed at your old pace. */
+function drawForecastChart(canvas, habit, color, horizonDays){
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth || 320;
+  const cssH = 200;
+  canvas.width = cssW * dpr; canvas.height = cssH * dpr; canvas.style.height = cssH + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr); ctx.clearRect(0,0,cssW,cssH);
+  const padL = 38, padR = 10, padT = 14, padB = 22;
+  const w = cssW - padL - padR, h = cssH - padT - padB;
+  const dayMs = 86400000, now = Date.now();
+  const s = forecastSummary(habit, horizonDays);
+  const pastDays = Math.max(1, Math.min(horizonDays, s.t.age));
+  const fromTs = now - pastDays*dayMs, toTs = now + horizonDays*dayMs;
+  const span = toTs - fromTs;
+  const xOf = ts => padL + w * (ts - fromTs) / span;
+
+  // actual running count over the past window
+  const pts = entriesInRange(habit.id, fromTs, now + 1).map(e => e.timestamp);
+  const steps = [{x:fromTs, y:0}];
+  let c = 0;
+  pts.forEach(ts => { steps.push({x:ts,y:c}); c++; steps.push({x:ts,y:c}); });
+  steps.push({x:now, y:c});
+  const C0 = c;
+
+  // projected running count, one point per day
+  const proj = [{x:now, y:C0}];
+  let run = C0;
+  s.daily.forEach((r,i) => { run += r; proj.push({x: now + (i+1)*dayMs, y: run}); });
+  // old-pace line (what staying the same would have looked like)
+  const base = [{x:now, y:C0}, {x:toTs, y:C0 + s.t.ratePrior*horizonDays}];
+
+  const maxVal = Math.max(1, Math.ceil(Math.max(run, base[1].y, C0) * 1.12));
+  const yOf = v => padT + h - h * v / maxVal;
+
+  // y gridlines with counts
+  const ySteps = 4;
+  ctx.font = '10px -apple-system,sans-serif';
+  for(let i=0;i<=ySteps;i++){
+    const val = Math.round(maxVal * i / ySteps);
+    const y = yOf(val);
+    ctx.strokeStyle = '#eceef3'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(cssW-padR,y); ctx.stroke();
+    ctx.fillStyle = '#767b8a'; ctx.textAlign = 'right'; ctx.fillText(val, padL-6, y+3);
+  }
+  // x gridlines + date labels (past start, today, middle of future, end)
+  const ticks = [fromTs, now, now + horizonDays*dayMs/2, toTs];
+  ctx.textAlign = 'center'; ctx.font = '9px -apple-system,sans-serif';
+  ticks.forEach((ts,i) => {
+    const x = xOf(ts);
+    ctx.strokeStyle = '#f1f2f6'; ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,padT+h); ctx.stroke();
+    ctx.fillStyle = '#767b8a';
+    const lx = Math.min(Math.max(x, padL+16), cssW-padR-16);
+    if(i===0 && (xOf(now) - x) < 40) return; // too close to the Today label
+    ctx.fillText(i===1 ? 'Today' : DAY_LABEL_FMT(ts), lx, cssH-6);
+  });
+  ctx.textAlign = 'left';
+
+  // shade the future area lightly so past vs future is obvious
+  ctx.fillStyle = 'rgba(91,91,247,.04)';
+  ctx.fillRect(xOf(now), padT, cssW-padR-xOf(now), h);
+  ctx.strokeStyle = '#c3c6d4'; ctx.setLineDash([4,3]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(xOf(now), padT); ctx.lineTo(xOf(now), padT+h); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // old pace (dotted grey)
+  ctx.strokeStyle = '#b4b8c6'; ctx.lineWidth = 1.6; ctx.setLineDash([2,4]); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(xOf(base[0].x), yOf(base[0].y)); ctx.lineTo(xOf(base[1].x), yOf(base[1].y)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // actual staircase (solid)
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath();
+  steps.forEach((p,i) => { const x = xOf(p.x), y = yOf(p.y); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke();
+
+  // predicted (dashed, same colour)
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.setLineDash([6,4]);
+  ctx.beginPath();
+  proj.forEach((p,i) => { const x = xOf(p.x), y = yOf(p.y); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // dots: now, and predicted end
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(xOf(now), yOf(C0), 3.2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(xOf(toTs), yOf(run), 3.6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+/* ---------------- Views ---------------- */
+let forecastHorizon = 30;
+const FORECAST_OPTIONS = [{v:7,l:'Next week'},{v:30,l:'Next month'},{v:90,l:'Next 3 months'},{v:365,l:'Next year'}];
+let currentTab = 'dashboard';
+let currentHabitId = null;
+let dashRange = 1;
+let detailRange = 1;
+
+function render(){
+  document.getElementById('todaySub').textContent = new Date().toLocaleDateString(undefined,{weekday:'long', day:'numeric', month:'long'});
+  document.getElementById('habitCount').textContent = DATA.habits.length + ' habit' + (DATA.habits.length===1?'':'s');
+  const app = document.getElementById('app');
+  if(currentHabitId){
+    app.innerHTML = renderHabitDetail(currentHabitId);
+    requestAnimationFrame(()=>{ drawDetailChart(currentHabitId); drawForecastFor(currentHabitId); });
+  } else if(currentTab === 'dashboard'){
+    app.innerHTML = renderDashboard();
+    requestAnimationFrame(drawDashboardChart);
+  } else if(currentTab === 'habits'){
+    app.innerHTML = renderHabitsTab();
+  } else if(currentTab === 'settings'){
+    app.innerHTML = renderSettings();
+  }
+}
+
+const RANGE_OPTIONS = [{v:1,l:'Today'},{v:7,l:'Week'},{v:30,l:'Month'},{v:90,l:'3 Months'},{v:365,l:'Year'}];
+const HOUR_LABEL_FMT = ts => new Date(ts).toLocaleTimeString(undefined,{hour:'numeric'}).replace(/\s?AM$/i,'a').replace(/\s?PM$/i,'p');
+// Today's x-axis: a tick + label every 3 hours (12a,3a,6a,9a,12p,3p,6p,9p,12a) instead of just start/mid/end.
+const HOUR_TICK_FRACS = [0,3,6,9,12,15,18,21,24].map(h => h/24);
+function rangeSelectHtml(id, current, handlerExpr, options){
+  // handlerExpr contains the placeholder __V__ where the selected value (as int) should go
+  return `<select class="range-select" id="${id}" onchange="${handlerExpr.replace('__V__','parseInt(this.value)')}">
+    ${(options || RANGE_OPTIONS).map(o=>`<option value="${o.v}" ${current===o.v?'selected':''}>${o.l}</option>`).join('')}
+  </select>`;
+}
+
+function renderDashboard(){
+  if(DATA.habits.length === 0){
+    return `<div class="card"><div class="empty">No habits yet. Go to the <b>Habits</b> tab to create your first one.</div></div>`;
+  }
+  let html = `
+  <div class="card">
+    <div class="card-head">
+      <h2>Overview</h2>
+      ${rangeSelectHtml('dashRangeSelect', dashRange, 'setDashRange(__V__)')}
+    </div>
+    ${moneyWastedBannerAll(dashRange)}
+    <canvas id="dashChart"></canvas>
+    <div class="legend">
+      ${DATA.habits.map((hb,i)=>`<span><i style="background:${colorFor(i)}"></i>${hb.name}</span>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Log now</h2>
+    ${DATA.habits.map((hb,i)=>`
+      <div class="quick-log-row">
+        <div class="dot" style="background:${colorFor(i)}"></div>
+        <div class="qname" onclick="openHabit('${hb.id}')">${hb.name}<span class="qtoday">${countInLastNDays(hb.id,1)} today</span></div>
+        <button class="btn" onclick="startLog('${hb.id}')">${ICONS.plus}Log</button>
+      </div>
+    `).join('')}
+  </div>`;
+  return html;
+}
+
+function renderHabitRow(hb, i){
+  const today = countInLastNDays(hb.id,1);
+  const week = countInLastNDays(hb.id,7);
+  return `<div class="habit-item" onclick="openHabit('${hb.id}')">
+    <div class="dot" style="background:${colorFor(i)}"></div>
+    <div class="meta">
+      <div class="name">${hb.name} <span class="tag ${hb.direction}">${hb.direction === 'reduce' ? 'reduce' : 'build'}</span></div>
+      <div class="info">Today: ${today} · 7d: ${week}${hb.cost ? ' · ' + fmtMoney(money(hb,week)||0) + ' this week' : ''}</div>
+    </div>
+  </div>`;
+}
+
+function setDashRange(d){ dashRange = d; render(); }
+function fmtTimeShort(ts){
+  const s = new Date(ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  return s.replace(/\s?AM$/i,'a').replace(/\s?PM$/i,'p');
+}
+function eventMarkersFor(habit, colorIdx){
+  const dayStart = startOfDay(Date.now());
+  const todays = entriesInRange(habit.id, dayStart, dayStart + 86400000);
+  return {
+    icon: habitIconFor(habit),
+    color: colorFor(colorIdx),
+    costEach: (DATA.settings.moneyEnabled && habit.cost) ? habit.cost : 0,
+    points: todays.map(e => ({ frac: (e.timestamp - dayStart) / 86400000, ts: e.timestamp }))
+  };
+}
+function drawDashboardChart(){
+  const canvas = document.getElementById('dashChart');
+  if(!canvas) return;
+  const isToday = dashRange === 1;
+  const { fromTs, toTs } = rangeWindow(dashRange);
+  const seriesList = DATA.habits.map((hb,i)=>({ color: colorFor(i), points: spikePoints(hb.id, fromTs, toTs) }));
+  const opts = { height:180, fromTs, toTs, labelFormatter: isToday ? HOUR_LABEL_FMT : DAY_LABEL_FMT, xTickFracs: isToday ? HOUR_TICK_FRACS : undefined };
+  if(isToday && DATA.habits.length === 1) opts.eventMarkers = eventMarkersFor(DATA.habits[0], 0);
+  drawSpikeChart(canvas, seriesList, opts);
+}
+
+function renderHabitsTab(){
+  let topSection = '';
+  if(DATA.habits.length){
+    let totalToday = 0, totalWeek = 0, totalMoneyWeek = 0;
+    DATA.habits.forEach(hb=>{
+      totalToday += countInLastNDays(hb.id,1);
+      const w = countInLastNDays(hb.id,7);
+      totalWeek += w;
+      const m = money(hb, w);
+      if(m) totalMoneyWeek += m;
+    });
+    const topEncourage = DATA.habits.slice(0,3).map(encouragementFor);
+    topSection = `
+    <div class="card">
+      <div class="row">
+        <div class="pill"><div class="num">${totalToday}</div><div class="lbl">logged today</div></div>
+        <div class="pill"><div class="num">${totalWeek}</div><div class="lbl">this week</div></div>
+        <div class="pill"><div class="num">${DATA.settings.moneyEnabled ? fmtMoney(totalMoneyWeek) : '—'}</div><div class="lbl">spent this week</div></div>
+      </div>
+    </div>
+    ${topEncourage.map(t=>`<div class="encourage">${ICONS.sparkle}<span>${t}</span></div>`).join('')}
+    `;
+  }
+  return `
+  ${topSection}
+  <div class="card">
+    <h2>Add a habit</h2>
+    <label>Name</label>
+    <input id="newHabitName" placeholder="e.g. Cigarettes, Reading, Gym">
+    <label>Direction</label>
+    <select id="newHabitDir">
+      <option value="reduce">Reduce (a habit to cut down / quit)</option>
+      <option value="build">Build (a habit to grow)</option>
+    </select>
+    <label>Cost per occurrence (optional, ${DATA.settings.currency})</label>
+    <input id="newHabitCost" type="number" step="0.01" placeholder="e.g. 15 per cigarette">
+    <div class="toggle-row">
+      <div>
+        <div style="font-size:13px;">30-second pause before logging</div>
+        <div style="font-size:11px; color:var(--muted);">Recommended for habits you're trying to reduce</div>
+      </div>
+      <label class="switch"><input id="newHabitDelay" type="checkbox" checked><span class="slider"></span></label>
+    </div>
+    <button class="btn" onclick="addHabit()">${ICONS.plus}Create habit</button>
+  </div>
+  <div class="card">
+    <h2>Your habits</h2>
+    ${DATA.habits.length ? DATA.habits.map((hb,i)=>renderHabitRow(hb,i)).join('') : '<div class="empty">None yet — add one above.</div>'}
+  </div>`;
+}
+
+function addHabit(){
+  const name = document.getElementById('newHabitName').value.trim();
+  if(!name){ alert('Give the habit a name first.'); return; }
+  const dir = document.getElementById('newHabitDir').value;
+  const cost = parseFloat(document.getElementById('newHabitCost').value) || 0;
+  const delay = document.getElementById('newHabitDelay').checked;
+  DATA.habits.push({
+    id: uid(), name, direction: dir, cost: cost, delayEnabled: delay,
+    createdAt: Date.now()
+  });
+  saveData();
+  render();
+}
+
+function openHabit(id){ currentHabitId = id; render(); }
+function closeHabit(){ currentHabitId = null; render(); }
+
+function renderHabitDetail(id){
+  const hb = DATA.habits.find(h=>h.id===id);
+  if(!hb){ currentHabitId=null; return renderDashboard(); }
+  const today = countInLastNDays(hb.id,1);
+  const week = countInLastNDays(hb.id,7);
+  const month = countInLastNDays(hb.id,30);
+  const year = countInLastNDays(hb.id,365);
+  const moneyWeek = money(hb, week);
+  const moneyMonth = money(hb, month);
+  const entries = habitEntries(hb.id).slice(-15).reverse();
+  return `
+  <span class="back-link" onclick="closeHabit()">${ICONS.back}Back</span>
+  <div class="card">
+    <h2>${hb.name} <span class="tag ${hb.direction}">${hb.direction}</span></h2>
+    <div class="row">
+      <div class="pill"><div class="num">${today}</div><div class="lbl">today</div></div>
+      <div class="pill"><div class="num">${week}</div><div class="lbl">week</div></div>
+      <div class="pill"><div class="num">${month}</div><div class="lbl">month</div></div>
+      <div class="pill"><div class="num">${year}</div><div class="lbl">year</div></div>
+    </div>
+    <div class="encourage">${ICONS.sparkle}<span>${encouragementFor(hb)}</span></div>
+    <button class="btn" style="width:100%;" onclick="startLog('${hb.id}')">${ICONS.plus}Log ${hb.name} now</button>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h2>Trend</h2>
+      ${rangeSelectHtml('detailRangeSelect', detailRange, `setDetailRange('${hb.id}', __V__)`)}
+    </div>
+    ${moneyWastedBanner(hb, detailRange)}
+    <canvas id="detailChart"></canvas>
+  </div>
+  ${renderForecastCard(hb)}
+  <div class="card">
+    <h2>Recent history</h2>
+    ${entries.length ? entries.map(e=>`<div class="history-row"><span>${fmtDate(e.timestamp)}</span><span>${fmtTime(e.timestamp)}</span></div>`).join('') : '<div class="empty">No entries logged yet.</div>'}
+  </div>
+  <div class="card">
+    <h2>Edit habit</h2>
+    <label>Cost per occurrence (${DATA.settings.currency})</label>
+    <input type="number" step="0.01" value="${hb.cost||0}" onchange="updateHabitField('${hb.id}','cost', parseFloat(this.value)||0)">
+    <div class="toggle-row">
+      <div style="font-size:13px;">30-second pause before logging</div>
+      <label class="switch"><input type="checkbox" ${hb.delayEnabled?'checked':''} onchange="updateHabitField('${hb.id}','delayEnabled', this.checked)"><span class="slider"></span></label>
+    </div>
+    <button class="btn danger" onclick="deleteHabit('${hb.id}')">${ICONS.trash}Delete this habit</button>
+  </div>
+  `;
+}
+
+function renderForecastCard(hb){
+  const H = forecastHorizon;
+  const label = (FORECAST_OPTIONS.find(o=>o.v===H)||{l:'period'}).l.toLowerCase();
+  const s = forecastSummary(hb, H);
+  const t = s.t;
+  const entriesCount = habitEntries(hb.id).length;
+  const head = `<div class="card-head"><h2>Future prediction</h2>${rangeSelectHtml('forecastSelect', H, 'setForecastHorizon(__V__)', FORECAST_OPTIONS)}</div>`;
+  if(entriesCount < 1){
+    return `<div class="card">${head}<div class="empty">Log a few entries and your future graph appears here. It updates every time you log.</div></div>`;
+  }
+  const isReduce = hb.direction === 'reduce';
+  const better = isReduce ? s.diff > 0.05 : s.diff < -0.05; // fewer is better for reduce, more for build
+  const worse = isReduce ? s.diff < -0.05 : s.diff > 0.05;
+  const amount = Math.abs(s.diff);
+  let banner = '';
+  if(s.cost){
+    const m = fmtMoney(amount * s.cost);
+    if(isReduce && better) banner = `<div class="money-saved">${ICONS.money}<span><b>${m}</b> saved over the ${label} at this pace</span></div>`;
+    else if(isReduce && worse) banner = `<div class="money-wasted">${ICONS.money}<span><b>${m}</b> more spent over the ${label} at this pace</span></div>`;
+    else if(!isReduce && better) banner = `<div class="money-saved">${ICONS.money}<span><b>${m}</b> more value over the ${label} at this pace</span></div>`;
+  } else if(better){
+    banner = `<div class="money-saved">${ICONS.sparkle}<span><b>${Math.round(amount)}</b> ${isReduce?'fewer':'more'} over the ${label} at this pace</span></div>`;
+  }
+  const rr = t.rateRecent.toFixed(1), rp = t.ratePrior.toFixed(1);
+  let story;
+  if(!t.hasPrior){
+    story = `Early days: you are at <b>${rr}/day</b>. Predictions sharpen after a few more days of logging.`;
+  } else if(t.slope < -0.001 && t.rateRecent > 0){
+    const target = rateAtDay(t, 9999);
+    const d = target <= 0.05 ? Math.ceil(Math.max(t.win,3)) : 0;
+    story = isReduce
+      ? `Pace is down from <b>${rp}/day</b> to <b>${rr}/day</b>. ${d ? `Keep going and you reach <b>0/day within about ${d} day${d===1?'':'s'}</b>.` : `If this holds you settle near <b>${target.toFixed(1)}/day</b>.`}`
+      : `Pace is down from <b>${rp}/day</b> to <b>${rr}/day</b>. A small restart brings it back up.`;
+  } else if(t.slope > 0.001){
+    story = isReduce
+      ? `Pace is up from <b>${rp}/day</b> to <b>${rr}/day</b>. No judgement: one lower day bends the line back down.`
+      : `Pace is up from <b>${rp}/day</b> to <b>${rr}/day</b>. Great momentum.`;
+  } else {
+    story = `Steady at <b>${rr}/day</b>. Each lower day bends this line down.`;
+  }
+  return `<div class="card">${head}
+    ${banner}
+    <canvas id="forecastChart"></canvas>
+    <div class="legend">
+      <span><i style="background:${colorFor(DATA.habits.findIndex(h=>h.id===hb.id))}"></i>Actual</span>
+      <span><i style="background:#fff; border:2px dashed ${colorFor(DATA.habits.findIndex(h=>h.id===hb.id))}"></i>Predicted</span>
+      <span><i style="background:#b4b8c6"></i>If you stayed at old pace</span>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <div class="pill"><div class="num">${Math.round(s.projected)}</div><div class="lbl">predicted ${label}</div></div>
+      <div class="pill"><div class="num">${Math.round(s.baseline)}</div><div class="lbl">at old pace</div></div>
+      ${s.cost ? `<div class="pill"><div class="num">${fmtMoney(s.projected*s.cost)}</div><div class="lbl">predicted spend</div></div>` : ''}
+    </div>
+    <p class="forecast-note">${story}</p>
+  </div>`;
+}
+function setForecastHorizon(d){ forecastHorizon = d; render(); }
+function drawForecastFor(id){
+  const canvas = document.getElementById('forecastChart');
+  if(!canvas) return;
+  const i = DATA.habits.findIndex(h=>h.id===id);
+  if(i<0) return;
+  drawForecastChart(canvas, DATA.habits[i], colorFor(i), forecastHorizon);
+}
+
+function setDetailRange(id, d){ detailRange = d; render(); }
+function drawDetailChart(id){
+  const canvas = document.getElementById('detailChart');
+  if(!canvas) return;
+  const i = DATA.habits.findIndex(h=>h.id===id);
+  const hb = DATA.habits[i<0?0:i];
+  const isToday = detailRange === 1;
+  const { fromTs, toTs } = rangeWindow(detailRange);
+  const points = spikePoints(id, fromTs, toTs);
+  const opts = { height:180, fromTs, toTs, labelFormatter: isToday ? HOUR_LABEL_FMT : DAY_LABEL_FMT, xTickFracs: isToday ? HOUR_TICK_FRACS : undefined };
+  if(isToday && hb) opts.eventMarkers = eventMarkersFor(hb, i<0?0:i);
+  drawSpikeChart(canvas, [{color: colorFor(i<0?0:i), points}], opts);
+}
+
+function updateHabitField(id, field, value){
+  const hb = DATA.habits.find(h=>h.id===id);
+  if(!hb) return;
+  hb[field] = value;
+  saveData();
+  render();
+}
+function deleteHabit(id){
+  if(!confirm('Delete this habit and all its history? This cannot be undone.')) return;
+  DATA.habits = DATA.habits.filter(h=>h.id!==id);
+  DATA.entries = DATA.entries.filter(e=>e.habitId!==id);
+  saveData();
+  currentHabitId = null;
+  render();
+}
+
+/* ---------------- Delay-gratification logging ---------------- */
+function startLog(habitId){
+  const hb = DATA.habits.find(h=>h.id===habitId);
+  if(!hb) return;
+  if(!hb.delayEnabled){ logEntry(habitId); return; }
+  const seconds = DATA.settings.defaultDelay || 30;
+  const state = { remaining: seconds, seconds };
+  const overlay = document.createElement('div');
+  overlay.className = 'delay-screen';
+  overlay.innerHTML = `
+    <div class="delay-ring" style="--pct:0%"><div class="inner" id="delayNum">${state.remaining}</div></div>
+    <div style="max-width:300px;">
+      <div style="font-size:16px; font-weight:600; margin-bottom:6px;">Take a breath before logging "${hb.name}"</div>
+      <div style="font-size:13px; color:var(--muted);">If the urge passes, tap Resisted instead. If not, you can confirm once the timer ends.</div>
+    </div>
+    <div class="row" style="width:100%; max-width:300px;">
+      <button class="btn good" style="flex:1;" onclick="resistUrge('${habitId}')">${ICONS.check}I resisted</button>
+      <button class="btn" id="confirmLogBtn" style="flex:1;" disabled onclick="finishLog('${habitId}')">Confirm (${state.remaining}s)</button>
+    </div>
+    <span class="back-link" onclick="cancelLog()">Cancel</span>
+    ${/[?&]test\b/.test(location.search) ? `<button type="button" onclick="skipDelay()" style="background:none; border:1px dashed rgba(255,255,255,.35); color:rgba(255,255,255,.6); padding:6px 12px; border-radius:999px; font-size:11px; cursor:pointer;">Skip wait (test mode)</button>` : ''}
+  `;
+  document.body.appendChild(overlay);
+  state.ring = overlay.querySelector('.delay-ring');
+  state.numEl = overlay.querySelector('#delayNum');
+  state.confirmBtn = overlay.querySelector('#confirmLogBtn');
+  state.overlay = overlay;
+  state.timer = setInterval(()=> tickDelay(state), 1000);
+  window.__delayState = state;
+}
+function tickDelay(state){
+  state.remaining--;
+  const pct = Math.round(((state.seconds-state.remaining)/state.seconds)*100);
+  state.ring.style.setProperty('--pct', pct+'%');
+  state.numEl.textContent = state.remaining > 0 ? state.remaining : '✓';
+  if(state.remaining <= 0){
+    clearInterval(state.timer);
+    state.confirmBtn.disabled = false;
+    state.confirmBtn.textContent = 'Confirm log';
+  } else {
+    state.confirmBtn.textContent = `Confirm (${state.remaining}s)`;
+  }
+}
+/* Test mode only (open the app with ?test): lets you finish the pause instantly. */
+function skipDelay(){
+  const state = window.__delayState;
+  if(!state) return;
+  clearInterval(state.timer);
+  state.remaining = 0;
+  state.ring.style.setProperty('--pct','100%');
+  state.numEl.textContent = '✓';
+  state.confirmBtn.disabled = false;
+  state.confirmBtn.textContent = 'Confirm log';
+}
+function cancelLog(){
+  const state = window.__delayState;
+  if(state){
+    clearInterval(state.timer);
+    state.overlay.remove();
+    window.__delayState = null;
+  }
+}
+function resistUrge(habitId){
+  cancelLog();
+  showToast(pick(RESIST_MESSAGES), 'good');
+}
+function finishLog(habitId){
+  cancelLog();
+  logEntry(habitId);
+}
+function logEntry(habitId){
+  DATA.entries.push({ id: uid(), habitId, timestamp: Date.now() });
+  saveData();
+  render();
+  const hb = DATA.habits.find(h=>h.id===habitId);
+  if(hb){
+    if(hb.direction === 'reduce'){
+      showToast(pick(COMPASSION_MESSAGES), 'neutral');
+    }else{
+      showToast(pick(CELEBRATE_MESSAGES), 'good');
+    }
+  }
+}
+
+/* ---------------- Settings ---------------- */
+function renderSettings(){
+  return `
+  <div class="card">
+    <h2>Preferences</h2>
+    <label>Currency symbol</label>
+    <input id="setCurrency" value="${DATA.settings.currency}" onchange="updateSetting('currency', this.value)">
+    <label>Default pause before logging (seconds)</label>
+    <input id="setDelay" type="number" min="0" value="${DATA.settings.defaultDelay}" onchange="updateSetting('defaultDelay', parseInt(this.value)||0)">
+    <div class="toggle-row">
+      <div style="font-size:13px;">Track money (cost per occurrence)</div>
+      <label class="switch"><input type="checkbox" ${DATA.settings.moneyEnabled?'checked':''} onchange="updateSetting('moneyEnabled', this.checked)"><span class="slider"></span></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p style="font-size:12.5px; color:var(--muted);">Everything is stored only on this device (in your browser). Export a backup now and then to be safe, or move your data to another device.</p>
+    <div class="row">
+      <button class="btn secondary" style="flex:1;" onclick="exportData()">${ICONS.download}Export backup</button>
+      <button class="btn secondary" style="flex:1;" onclick="document.getElementById('importFile').click()">${ICONS.upload}Import backup</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" style="display:none;" onchange="importData(event)">
+  </div>
+  <div class="card">
+    <h2>Danger zone</h2>
+    <button class="btn danger" onclick="resetAll()">${ICONS.trash}Erase all data</button>
+  </div>`;
+}
+function updateSetting(key, value){
+  DATA.settings[key] = value;
+  saveData();
+  render();
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'habit-tracker-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function importData(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!parsed.habits || !parsed.entries) throw new Error('bad file');
+      if(!confirm('Importing will replace your current data. Continue?')) return;
+      DATA = parsed;
+      if(!DATA.settings) DATA.settings = { currency:'₹', defaultDelay:30, moneyEnabled:true };
+      saveData();
+      render();
+    }catch(e){ alert('Could not read that backup file.'); }
+  };
+  reader.readAsText(file);
+}
+function resetAll(){
+  if(!confirm('This erases every habit and entry on this device. Continue?')) return;
+  if(!confirm('Really sure? This cannot be undone.')) return;
+  DATA = { habits: [], entries: [], settings: { currency:'₹', defaultDelay:30, moneyEnabled:true } };
+  saveData();
+  currentHabitId = null;
+  currentTab = 'dashboard';
+  render();
+}
+
+/* ---------------- Nav ---------------- */
+document.getElementById('mainNav').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button[data-tab]');
+  if(!btn) return;
+  currentTab = btn.dataset.tab;
+  currentHabitId = null;
+  [...document.querySelectorAll('#mainNav button')].forEach(b=>b.classList.toggle('active', b===btn));
+  render();
+});
+
+render();
+
+/* ---------------- Installable app (PWA) ---------------- */
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+</script>
+</body>
+</html>

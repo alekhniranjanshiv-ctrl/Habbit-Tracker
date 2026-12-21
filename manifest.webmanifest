@@ -1,0 +1,25 @@
+{
+  "name": "Habit Tracker",
+  "short_name": "Habits",
+  "description": "Track, reduce or build habits with graphs, predictions and encouragement. Works offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f7fb",
+  "theme_color": "#5b5bf7",
+  "icons": [
+    {
+      "src": "habit-icon.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "habit-icon.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
